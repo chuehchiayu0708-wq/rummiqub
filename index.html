@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>英文字母拉密 · Word Rummikub Online</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans TC', sans-serif;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: var(--font-sans);
+      margin: 0;
+      min-height: 100vh;
+      color: #0f172a;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(226, 232, 240, 0.9) 0%, transparent 45%),
+        radial-gradient(circle at 88% 12%, rgba(203, 213, 225, 0.75) 0%, transparent 40%),
+        radial-gradient(circle at 50% 90%, rgba(241, 245, 249, 0.95) 0%, transparent 50%),
+        linear-gradient(145deg, #e2e8f0 0%, #f1f5f9 45%, #cbd5e1 100%);
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+
+    /* Liquid Glass Panels */
+    .glass {
+      background: rgba(255, 255, 255, 0.56);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow:
+        0 10px 30px -10px rgba(15, 23, 42, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    .glass-strong {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow:
+        0 20px 50px -15px rgba(15, 23, 42, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+    .glass-subtle {
+      background: rgba(248, 250, 252, 0.45);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+    }
+
+    /* Tactile Letter Tiles */
+    .tile {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 52px;
+      border-radius: 6px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 78%, #e2e8f0 100%);
+      border: 1px solid rgba(100, 116, 139, 0.35);
+      box-shadow:
+        0 3px 0 rgba(71, 85, 105, 0.22),
+        0 6px 12px -4px rgba(15, 23, 42, 0.16),
+        inset 0 1px 0 #ffffff;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 1.25rem;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .tile:hover {
+      transform: translateY(-2px);
+      border-color: #334155;
+      box-shadow:
+        0 5px 0 rgba(51, 65, 85, 0.26),
+        0 10px 18px -6px rgba(15, 23, 42, 0.22),
+        inset 0 1px 0 #ffffff;
+    }
+    .tile:active {
+      transform: translateY(1px);
+      box-shadow:
+        0 1px 0 rgba(51, 65, 85, 0.25),
+        0 3px 6px -2px rgba(15, 23, 42, 0.16);
+    }
+    .tile.selected {
+      transform: translateY(-5px);
+      border-color: #0f172a;
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+      color: #f8fafc;
+      box-shadow:
+        0 6px 0 rgba(15, 23, 42, 0.4),
+        0 12px 22px -6px rgba(15, 23, 42, 0.35);
+    }
+    .tile.selected .tile-pts {
+      color: #94a3b8;
+    }
+    .tile.joker {
+      background: linear-gradient(160deg, #f8fafc 0%, #e0f2fe 50%, #e2e8f0 100%);
+      border-color: #0284c7;
+      color: #0369a1;
+    }
+    .tile.joker.selected {
+      background: linear-gradient(160deg, #0369a1 0%, #0f172a 100%);
+      color: #e0f2fe;
+      border-color: #0369a1;
+    }
+    .tile.board-tile {
+      width: 40px;
+      height: 46px;
+      font-size: 1.12rem;
+    }
+    .tile.from-hand {
+      border-color: #2563eb;
+      box-shadow:
+        0 3px 0 rgba(37, 99, 235, 0.28),
+        0 6px 12px -4px rgba(37, 99, 235, 0.2);
+    }
+    .tile-pts {
+      position: absolute;
+      right: 4px;
+      bottom: 3px;
+      font-size: 0.6rem;
+      font-weight: 600;
+      color: #64748b;
+      line-height: 1;
+    }
+
+    @media (max-width: 640px) {
+      .tile {
+        width: 38px;
+        height: 46px;
+        font-size: 1.1rem;
+      }
+      .tile.board-tile {
+        width: 34px;
+        height: 42px;
+        font-size: 1rem;
+      }
+    }
+
+    /* Word Row */
+    .word-row {
+      min-height: 60px;
+      border: 1px dashed rgba(100, 116, 139, 0.38);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .word-row.drop-ready:hover {
+      background: rgba(255, 255, 255, 0.72);
+      border-color: #0f172a;
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.55);
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-slate-900 selection:text-white">
+  <!-- Main App Shell -->
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 glass border-b border-white/60 px-4 sm:px-6 py-3">
+      <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 bg-slate-900 text-white flex items-center justify-center font-extrabold text-lg tracking-tighter shadow-sm shrink-0">
+            W
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate">
+              英文字母拉密
+            </h1>
+            <p class="text-[11px] text-slate-500 font-medium tracking-wide uppercase truncate">
+              Word Rummikub · Provably Fair
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btnRules" type="button" class="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 glass-subtle hover:bg-white/70 transition rounded-sm">
+            規則
+          </button>
+          <button id="btnFairness" type="button" class="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 glass-subtle hover:bg-white/70 transition rounded-sm hidden">
+            公平驗證
+          </button>
+          <div id="userBadge" class="hidden items-center gap-2 pl-2 border-l border-slate-300/70">
+            <div class="text-right hidden sm:block">
+              <div id="headerName" class="text-xs font-bold text-slate-900 leading-tight">—</div>
+              <div id="headerStats" class="text-[10px] text-slate-500 leading-tight">0 場 · 0 勝</div>
+            </div>
+            <button id="btnSignOut" type="button" class="px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-rose-700 glass-subtle hover:bg-rose-50/70 transition rounded-sm">
+              登出
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-[92%] max-w-md"></div>
+
+    <!-- Main Content -->
+    <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col">
+      <!-- Loading View -->
+      <section id="viewLoading" class="flex-1 flex flex-col items-center justify-center py-20">
+        <div class="glass-strong p-8 text-center max-w-sm w-full">
+          <div class="w-8 h-8 border-2 border-slate-300 border-t-slate-900 animate-spin mx-auto mb-4"></div>
+          <p class="text-sm font-semibold text-slate-800">正在連線至全球牌桌…</p>
+          <p class="text-xs text-slate-500 mt-1">初始化身分驗證與即時同步</p>
+        </div>
+      </section>
+
+      <!-- Auth View -->
+      <section id="viewAuth" class="hidden flex-1 flex items-center justify-center py-6 sm:py-12">
+        <div class="glass-strong w-full max-w-md p-6 sm:p-8">
+          <div class="mb-6">
+            <span class="inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest bg-slate-900 text-white mb-3">
+              Global Multiplayer
+            </span>
+            <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">進入全球牌局</h2>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+              無需建立房間，登入後直接加入單一共享牌桌，與線上玩家即時對戰。採用 CSPRNG Fisher-Yates 公平洗牌。
+            </p>
+          </div>
+
+          <!-- Tabs -->
+          <div class="grid grid-cols-2 gap-1 p-1 bg-slate-200/60 mb-5">
+            <button id="tabSignIn" type="button" class="py-2 text-xs font-bold bg-white text-slate-900 shadow-sm transition">
+              登入
+            </button>
+            <button id="tabSignUp" type="button" class="py-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+              註冊帳號
+            </button>
+          </div>
+
+          <form id="authForm" class="space-y-3.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1 uppercase tracking-wider">使用者名稱</label>
+              <input id="inputUsername" type="text" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}"
+                autocomplete="username" placeholder="英文、數字或底線（3–20 字元）"
+                class="w-full px-3.5 py-2.5 text-sm bg-white/80 border border-slate-300 focus:border-slate-900 focus:outline-none transition" />
+            </div>
+            <div id="fieldDisplayName" class="hidden">
+              <label class="block text-[11px] font-bold text-slate-700 mb-1 uppercase tracking-wider">顯示暱稱（選填）</label>
+              <input id="inputDisplayName" type="text" maxlength="20" placeholder="留空則直接使用使用者名稱"
+                class="w-full px-3.5 py-2.5 text-sm bg-white/80 border border-slate-300 focus:border-slate-900 focus:outline-none transition" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1 uppercase tracking-wider">密碼</label>
+              <input id="inputPassword" type="password" required minlength="6" autocomplete="current-password"
+                placeholder="至少 6 個字元"
+                class="w-full px-3.5 py-2.5 text-sm bg-white/80 border border-slate-300 focus:border-slate-900 focus:outline-none transition" />
+            </div>
+            <button id="btnAuthSubmit" type="submit"
+              class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold tracking-wide transition shadow-sm mt-2">
+              登入並進入大廳
+            </button>
+          </form>
+
+          <p class="mt-3 text-[11px] text-slate-500 leading-relaxed">
+            採用純帳號登入，免填電子郵件（忘記密碼無法透過信箱重設）。
+          </p>
+
+          <div class="mt-4 pt-4 border-t border-slate-200/80 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span>想先快速體驗？</span>
+            <button id="btnGuestLogin" type="button" class="font-bold text-slate-800 hover:underline">
+              以訪客身分進入 →
+            </button>
+          </div>
+
+          <!-- Standalone Deployment Config Notice -->
+          <div id="configNotice" class="hidden mt-4 p-3 bg-amber-50/90 border border-amber-300/80 text-[11px] text-amber-900 leading-relaxed">
+            <div class="font-bold mb-1">尚未偵測到 Firebase 設定</div>
+            <p>
+              若您是自行部署至 GitHub Pages 或 Vercel，請在 <span class="mono font-semibold">index.html</span> 的
+              <span class="mono font-semibold">MANUAL_FIREBASE_CONFIG</span> 區塊填入您自己的 Firebase 專案設定後重新載入頁面。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Global Lobby View (Room-Free) -->
+      <section id="viewLobby" class="hidden flex-1 flex flex-col gap-5">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- Left: Lobby Control & Seated Players -->
+          <div class="lg:col-span-2 glass-strong p-5 sm:p-7 flex flex-col justify-between gap-6">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-widest text-slate-500">Global Auto-Matching</span>
+                  <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">全球即時牌桌</h2>
+                </div>
+                <span id="lobbyStatusPill" class="px-2.5 py-1 text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  等待玩家加入
+                </span>
+              </div>
+
+              <p class="text-xs text-slate-600 leading-relaxed mb-5">
+                所有玩家共享同一張牌桌，無須房間代碼。點擊「加入牌桌」並切換為「準備就緒」，達 2–4 人皆準備完成後即可開始對局。
+              </p>
+
+              <!-- Seated Players List -->
+              <div class="mb-2 flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">目前座位 (<span id="lobbyCount">0</span>/4)</span>
+                <span class="text-[11px] text-slate-500">至少需要 2 位玩家</span>
+              </div>
+              <div id="lobbyPlayersGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 min-h-[120px]">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- Lobby Actions -->
+            <div class="flex flex-wrap items-center gap-3 pt-4 border-t border-slate-200/80">
+              <button id="btnJoinTable" type="button"
+                class="flex-1 sm:flex-none px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition shadow-sm">
+                加入牌桌
+              </button>
+              <button id="btnToggleReady" type="button" disabled
+                class="flex-1 sm:flex-none px-5 py-2.5 glass-subtle hover:bg-white/80 text-slate-900 text-sm font-bold transition disabled:opacity-40 disabled:cursor-not-allowed">
+                準備就緒
+              </button>
+              <button id="btnStartMatch" type="button" disabled
+                class="flex-1 sm:flex-none px-5 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-bold transition shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">
+                立即開始
+              </button>
+              <button id="btnLeaveTable" type="button" class="hidden px-4 py-2.5 text-xs font-semibold text-slate-600 hover:text-rose-700 transition">
+                離開座位
+              </button>
+            </div>
+          </div>
+
+          <!-- Right: Player Profile & Fairness Info -->
+          <div class="flex flex-col gap-5">
+            <div class="glass p-5">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Player Profile</span>
+              <div class="mt-2 flex items-center justify-between">
+                <div>
+                  <div id="profileName" class="text-lg font-extrabold text-slate-900">—</div>
+                  <div id="profileUsername" class="text-[11px] text-slate-500 truncate max-w-[200px]">—</div>
+                </div>
+                <div class="w-10 h-10 bg-slate-900 text-white font-bold flex items-center justify-center text-sm" id="profileAvatar">
+                  ?
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-slate-200/70 text-center">
+                <div>
+                  <div id="statGames" class="text-lg font-extrabold text-slate-900">0</div>
+                  <div class="text-[10px] text-slate-500 font-semibold">對局</div>
+                </div>
+                <div>
+                  <div id="statWins" class="text-lg font-extrabold text-slate-900">0</div>
+                  <div class="text-[10px] text-slate-500 font-semibold">勝場</div>
+                </div>
+                <div>
+                  <div id="statScore" class="text-lg font-extrabold text-slate-900">0</div>
+                  <div class="text-[10px] text-slate-500 font-semibold">總分</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="glass p-5">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Provably Fair</span>
+                <span class="w-2 h-2 bg-emerald-500"></span>
+              </div>
+              <h3 class="text-sm font-bold text-slate-900 mb-1.5">可驗證公平洗牌</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                每局使用瀏覽器加密級亂數 <span class="mono font-semibold text-slate-800">crypto.getRandomValues</span> 執行 Fisher-Yates 洗牌，開局前以 SHA-256 提交雜湊承諾，結算時公開種子供查驗。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Active Game View -->
+      <section id="viewGame" class="hidden flex-1 flex flex-col gap-3 sm:gap-4">
+        <!-- Players Bar -->
+        <div class="glass p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+          <div id="gamePlayersBar" class="flex flex-wrap items-center gap-2">
+            <!-- Populated by JS -->
+          </div>
+          <div class="flex items-center gap-3 ml-auto">
+            <div class="text-right">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">牌堆剩餘</div>
+              <div id="deckCount" class="text-sm font-extrabold text-slate-900">0</div>
+            </div>
+            <div class="w-px h-7 bg-slate-300/80"></div>
+            <div class="text-right">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">倒數</div>
+              <div id="turnTimer" class="text-sm font-extrabold text-slate-900 mono">90s</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Board + Activity Log -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-3 sm:gap-4 flex-1">
+          <!-- Shared Table Board -->
+          <div class="lg:col-span-3 glass-strong p-3 sm:p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-3 gap-2">
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-bold text-slate-900">共享牌桌</h2>
+                <span id="turnIndicator" class="px-2 py-0.5 text-[10px] font-bold bg-slate-200 text-slate-700">
+                  等待中
+                </span>
+              </div>
+              <button id="btnAddRow" type="button" class="px-2.5 py-1 text-[11px] font-bold glass-subtle hover:bg-white/80 text-slate-800 transition">
+                + 新增單字列
+              </button>
+            </div>
+
+            <!-- Word Rows Container -->
+            <div id="boardRows" class="flex-1 flex flex-col gap-2.5 min-h-[220px] max-h-[420px] overflow-y-auto pr-1">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Action Hint -->
+            <p class="text-[11px] text-slate-500 mt-3">
+              操作方式：點選手牌或牌桌上的字母以選取，再點擊「單字列」放置或點擊「+ 新增單字列」建立新單字。每個單字須 ≥ 3 個字母且為有效英文單字。
+            </p>
+          </div>
+
+          <!-- Activity Log -->
+          <div class="glass p-3 sm:p-4 flex flex-col max-h-[200px] lg:max-h-none">
+            <div class="text-xs font-bold text-slate-800 mb-2 flex items-center justify-between">
+              <span>對局紀錄</span>
+              <button id="btnFinishReset" type="button" class="hidden text-[10px] font-bold text-rose-700 hover:underline">
+                重開牌桌
+              </button>
+            </div>
+            <div id="activityLog" class="flex-1 overflow-y-auto space-y-1.5 text-[11px] text-slate-600 pr-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Player Rack & Turn Actions -->
+        <div class="glass-strong p-3 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-900">我的手牌</span>
+              <span id="rackCount" class="text-[11px] font-semibold text-slate-500">0 張</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnResetTurn" type="button"
+                class="px-3 py-1.5 text-xs font-bold glass-subtle hover:bg-white/80 text-slate-700 transition disabled:opacity-40">
+                重設本回合
+              </button>
+              <button id="btnDrawTile" type="button"
+                class="px-3.5 py-1.5 text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-900 transition disabled:opacity-40">
+                抽牌並換人
+              </button>
+              <button id="btnSubmitTurn" type="button"
+                class="px-4 py-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition shadow-sm disabled:opacity-40">
+                出牌驗證
+              </button>
+            </div>
+          </div>
+
+          <div id="playerRack" class="flex flex-wrap gap-2 min-h-[58px] items-center">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="px-4 py-3 text-center text-[11px] text-slate-500">
+      英文字母拉密 · CSPRNG Fisher-Yates · SHA-256 Commit-Reveal
+    </footer>
+  </div>
+
+  <!-- Modal: Joker Letter Picker -->
+  <div id="modalJoker" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-strong w-full max-w-sm p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-extrabold text-slate-900">選擇萬用牌 (Joker) 字母</h3>
+        <button id="btnCloseJoker" type="button" class="text-xs font-bold text-slate-500 hover:text-slate-900">取消</button>
+      </div>
+      <div id="jokerGrid" class="grid grid-cols-6 gap-1.5">
+        <!-- A-Z buttons -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Rules -->
+  <div id="modalRules" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-strong w-full max-w-lg p-6 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-extrabold text-slate-900">遊戲規則 · 英文字母拉密</h3>
+        <button id="btnCloseRules" type="button" class="text-xs font-bold text-slate-500 hover:text-slate-900">關閉</button>
+      </div>
+      <div class="space-y-3 text-xs text-slate-700 leading-relaxed">
+        <p><strong>1. 牌組組成：</strong>共 100 張英文字母牌（含 2 張空白萬用牌 <span class="mono font-bold">*</span>，打出時可指定任意 A–Z 字母）。每位玩家開局獲得 14 張手牌。</p>
+        <p><strong>2. 回合行動：</strong>輪到你時，可以將手牌放到「新增單字列」，或重新編排牌桌上現有的單字並加入你的手牌。</p>
+        <p><strong>3. 驗證規則：</strong>點擊「出牌驗證」時，牌桌上<strong>每一列</strong>單字都必須至少 3 個字母，且通過英文字典驗證（本回合至少要打出 1 張手牌）。</p>
+        <p><strong>4. 抽牌：</strong>若無法出牌，點擊「抽牌並換人」從牌堆抽 1 張牌並輪到下一位玩家。</p>
+        <p><strong>5. 勝利條件：</strong>最先出完所有手牌的玩家獲勝！其他玩家剩餘手牌的分數總和將作為懲罰紀錄。</p>
+        <p><strong>6. 公平洗牌：</strong>每局採用 <span class="mono font-semibold">crypto.getRandomValues</span> 搭配 Fisher-Yates 演算法，開局前公布 SHA-256 雜湊承諾，結束時公開隨機種子。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Fairness Proof -->
+  <div id="modalFairness" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-strong w-full max-w-lg p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-extrabold text-slate-900">公平洗牌驗證 (Fairness Proof)</h3>
+        <button id="btnCloseFairness" type="button" class="text-xs font-bold text-slate-500 hover:text-slate-900">關閉</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">洗牌演算法</div>
+          <div id="proofAlgo" class="p-2.5 bg-white/70 border border-slate-200 mono text-slate-800">CSPRNG Fisher-Yates (SHA-256 Commit-Reveal)</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">開局承諾雜湊 (SHA-256 Commitment)</div>
+          <div id="proofHash" class="p-2.5 bg-white/70 border border-slate-200 mono text-[11px] break-all text-slate-800">—</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">公開種子 (Revealed Seed)</div>
+          <div id="proofSeed" class="p-2.5 bg-white/70 border border-slate-200 mono text-[11px] break-all text-slate-600">對局結束後自動公開…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Game Over Summary -->
+  <div id="modalGameOver" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-strong w-full max-w-md p-6 text-center">
+      <span class="inline-block px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest bg-emerald-700 text-white mb-2">
+        Match Complete
+      </span>
+      <h3 id="winnerTitle" class="text-2xl font-extrabold text-slate-900 mb-1">勝利者</h3>
+      <p class="text-xs text-slate-600 mb-4">本局已結束，以下為剩餘手牌懲罰與公平驗證種子</p>
+      <div id="gameOverScores" class="space-y-2 text-left mb-4">
+        <!-- Populated by JS -->
+      </div>
+      <div class="p-2.5 bg-white/60 border border-slate-200 text-left mb-5">
+        <div class="text-[10px] font-bold text-slate-500 uppercase">已公開種子 (Seed)</div>
+        <div id="gameOverSeed" class="mono text-[10px] break-all text-slate-800 mt-0.5">—</div>
+      </div>
+      <button id="btnReturnLobby" type="button" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition">
+        返回全球大廳
+      </button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signInAnonymously,
+      signInWithCustomToken,
+      updateProfile,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      collection,
+      getDocs
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 0. Firebase Configuration (Preview Auto-Inject / Standalone Manual)
+    // =========================================================================
+    // 【自行部署指南】
+    // 若您將此檔案下載並部署至 GitHub Pages 或 Vercel，請將以下欄位替換為
+    // 您在 Firebase Console 專案設定中取得的實際值：
+    const MANUAL_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCKtT7A-QKgz3PSGlULxV3JlIDvyyDUEpU",
+      authDomain: "rummikub-89316.firebaseapp.com",
+      projectId: "rummikub-89316",
+      storageBucket: "rummikub-89316.firebasestorage.app",
+      messagingSenderId: "442587597550",
+      appId: "1:442587597550:web:2bfd5ef93dc1be350401ff",
+      measurementId: "G-HRBP0QYJCW"
+    };
+
+    function isPlaceholderConfig(cfg) {
+      return !cfg || !cfg.apiKey || cfg.apiKey === "YOUR_API_KEY" || !cfg.projectId || cfg.projectId === "YOUR_PROJECT_ID";
+    }
+
+    let resolvedFirebaseConfig = null;
+    if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+      try {
+        resolvedFirebaseConfig = typeof __firebase_config === 'string'
+          ? JSON.parse(__firebase_config)
+          : __firebase_config;
+      } catch (e) {
+        console.warn('無法解析環境變數 __firebase_config，改用 MANUAL_FIREBASE_CONFIG:', e);
+      }
+    }
+
+    if (isPlaceholderConfig(resolvedFirebaseConfig)) {
+      resolvedFirebaseConfig = MANUAL_FIREBASE_CONFIG;
+    }
+
+    const isFirebaseConfigured = !isPlaceholderConfig(resolvedFirebaseConfig);
+    let app = null;
+    let auth = null;
+    let db = null;
+
+    if (isFirebaseConfigured) {
+      app = initializeApp(resolvedFirebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    } else {
+      const noticeEl = document.getElementById('configNotice');
+      if (noticeEl) noticeEl.classList.remove('hidden');
+      const authView = document.getElementById('viewAuth');
+      const loadingView = document.getElementById('viewLoading');
+      if (loadingView) loadingView.classList.add('hidden');
+      if (authView) authView.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 6. Auth & Profile Management (Username + Password via Virtual Email)
+    // =========================================================================
+    const VIRTUAL_EMAIL_DOMAIN = 'rummi.local';
+    const USERNAME_REGEX = /^[a-z0-9_]{3,20}$/;
+
+    function normalizeUsername(raw) {
+      return (raw || '').trim().toLowerCase();
+    }
+
+    function usernameToVirtualEmail(username) {
+      return `${normalizeUsername(username)}@${VIRTUAL_EMAIL_DOMAIN}`;
+    }
+
+    function mapAuthError(err) {
+      switch (err?.code) {
+        case 'auth/email-already-in-use':
+          return '此使用者名稱已被註冊';
+        case 'auth/invalid-credential':
+        case 'auth/wrong-password':
+        case 'auth/user-not-found':
+          return '使用者名稱或密碼錯誤';
+        case 'auth/weak-password':
+          return '密碼至少需要 6 個字元';
+        case 'auth/too-many-requests':
+          return '嘗試次數過多，請稍後再試';
+        default:
+          return err?.message || '驗證失敗，請檢查輸入資料';
+      }
+    }
+
+    async function loadOrCreateProfile(user, preferredName, preferredUsername) {
+      try {
+        const ref = userProfileRef(user.uid);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          userProfile = snap.data();
+        } else {
+          const emailPrefix = user.email ? user.email.split('@')[0] : '';
+          const username = preferredUsername || (emailPrefix && !user.isAnonymous ? emailPrefix : 'guest');
+          const displayName = preferredName || user.displayName || (user.isAnonymous ? '訪客' : username);
+          userProfile = {
+            username,
+            displayName,
+            gamesPlayed: 0,
+            wins: 0,
+            totalScore: 0
+          };
+          await setDoc(ref, userProfile);
+        }
+      } catch (err) {
+        console.warn('Profile load fallback:', err);
+        const fallbackUsername = preferredUsername || (user.email ? user.email.split('@')[0] : 'guest');
+        userProfile = {
+          username: fallbackUsername,
+          displayName: preferredName || user.displayName || fallbackUsername,
+          gamesPlayed: 0,
+          wins: 0,
+          totalScore: 0
+        };
+      }
+      renderProfileUI();
+    }
+
+    function renderProfileUI() {
+      const name = userProfile.displayName || userProfile.username || '玩家';
+      const usernameLabel = userProfile.username ? `@${userProfile.username}` : '';
+      $('headerName').textContent = name;
+      $('headerStats').textContent = `${userProfile.gamesPlayed || 0} 場 · ${userProfile.wins || 0} 勝`;
+      $('profileName').textContent = name;
+      $('profileUsername').textContent = usernameLabel || '訪客帳號';
+      $('profileAvatar').textContent = name.charAt(0).toUpperCase();
+      $('statGames').textContent = userProfile.gamesPlayed || 0;
+      $('statWins').textContent = userProfile.wins || 0;
+      $('statScore').textContent = userProfile.totalScore || 0;
+      $('userBadge').classList.remove('hidden');
+      $('userBadge').classList.add('flex');
+    }
+
+    $('tabSignIn').addEventListener('click', () => {
+      authMode = 'signin';
+      $('tabSignIn').className = 'py-2 text-xs font-bold bg-white text-slate-900 shadow-sm transition';
+      $('tabSignUp').className = 'py-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      $('fieldDisplayName').classList.add('hidden');
+      $('inputPassword').setAttribute('autocomplete', 'current-password');
+      $('btnAuthSubmit').textContent = '登入並進入大廳';
+    });
+
+    $('tabSignUp').addEventListener('click', () => {
+      authMode = 'signup';
+      $('tabSignUp').className = 'py-2 text-xs font-bold bg-white text-slate-900 shadow-sm transition';
+      $('tabSignIn').className = 'py-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      $('fieldDisplayName').classList.remove('hidden');
+      $('inputPassword').setAttribute('autocomplete', 'new-password');
+      $('btnAuthSubmit').textContent = '註冊並進入大廳';
+    });
+
+    $('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const rawUsername = $('inputUsername').value;
+      const username = normalizeUsername(rawUsername);
+      const password = $('inputPassword').value;
+      const displayName = $('inputDisplayName').value.trim();
+
+      if (!USERNAME_REGEX.test(username)) {
+        showToast('使用者名稱僅限英文字母、數字與底線，長度 3–20 字元', 'warn');
+        return;
+      }
+
+      const virtualEmail = usernameToVirtualEmail(username);
+
+      try {
+        $('btnAuthSubmit').disabled = true;
+        if (authMode === 'signup') {
+          const cred = await createUserWithEmailAndPassword(auth, virtualEmail, password);
+          const finalName = displayName || username;
+          await updateProfile(cred.user, { displayName: finalName });
+          await loadOrCreateProfile(cred.user, finalName, username);
+          showToast('註冊成功，歡迎加入！', 'success');
+        } else {
+          const cred = await signInWithEmailAndPassword(auth, virtualEmail, password);
+          await loadOrCreateProfile(cred.user, null, username);
+          showToast('登入成功', 'success');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast(mapAuthError(err), 'error');
+      } finally {
+        $('btnAuthSubmit').disabled = false;
+      }
+    });
+
+    $('btnGuestLogin').addEventListener('click', async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        showToast('已以訪客身分進入', 'info');
+      } catch (err) {
+        console.error(err);
+        showToast('訪客登入失敗', 'error');
+      }
+    });
+
+    $('btnSignOut').addEventListener('click', async () => {
+      try {
+        if (currentUser) {
+          try { await deleteDoc(lobbyDocRef(currentUser.uid)); } catch (_) {}
+        }
+        await signOut(auth);
+        $('userBadge').classList.add('hidden');
+        switchView('viewAuth');
+      } catch (err) {
+        showToast('登出失敗', 'error');
+      }
+    });
+
+    // =========================================================================
+    // 7. Realtime Listeners (Global Lobby & Active Match)
+    // =========================================================================
+    function attachListeners() {
+      if (unsubLobby) unsubLobby();
+      if (unsubMatch) unsubMatch();
+
+      unsubLobby = onSnapshot(lobbyColRef(), (snap) => {
+        lobbyPlayers = [];
+        snap.forEach(d => {
+          lobbyPlayers.push({ uid: d.id, ...d.data() });
+        });
+        lobbyPlayers.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+        renderLobby();
+      }, (err) => {
+        console.error('Lobby snapshot error:', err);
+      });
+
+      unsubMatch = onSnapshot(matchDocRef(), (snap) => {
+        if (!snap.exists()) {
+          currentMatch = null;
+          lastMatchStatus = null;
+          if (currentUser) switchView('viewLobby');
+          return;
+        }
+        currentMatch = snap.data();
+        handleMatchUpdate();
+      }, (err) => {
+        console.error('Match snapshot error:', err);
+      });
+    }
+
+    // =========================================================================
+    // 8. Global Lobby Actions & Render
+    // =========================================================================
+    function renderLobby() {
+      $('lobbyCount').textContent = lobbyPlayers.length;
+      const grid = $('lobbyPlayersGrid');
+      grid.innerHTML = '';
+
+      if (lobbyPlayers.length === 0) {
+        grid.innerHTML = `
+          <div class="sm:col-span-2 flex items-center justify-center p-6 border border-dashed border-slate-300 text-xs text-slate-500">
+            目前尚未有玩家入座，成為第一位加入全球牌桌的玩家吧！
+          </div>
+        `;
+      } else {
+        lobbyPlayers.forEach(p => {
+          const isMe = currentUser && p.uid === currentUser.uid;
+          const card = document.createElement('div');
+          card.className = `p-3.5 border transition flex items-center justify-between ${
+            isMe ? 'bg-white/85 border-slate-900' : 'bg-white/55 border-slate-200/80'
+          }`;
+          card.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-slate-900 truncate">
+                ${escapeHtml(p.displayName || '玩家')} ${isMe ? '<span class="text-[10px] text-slate-500">(你)</span>' : ''}
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${p.ready ? '已準備就緒' : '等待準備中'}</div>
+            </div>
+            <span class="px-2 py-0.5 text-[10px] font-bold ${
+              p.ready ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-200 text-slate-600'
+            }">${p.ready ? 'READY' : 'WAIT'}</span>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      const me = currentUser ? lobbyPlayers.find(p => p.uid === currentUser.uid) : null;
+      const readyCount = lobbyPlayers.filter(p => p.ready).length;
+      const canStart = lobbyPlayers.length >= 2 && readyCount === lobbyPlayers.length && (!currentMatch || currentMatch.status === 'finished');
+
+      $('btnJoinTable').classList.toggle('hidden', !!me);
+      $('btnLeaveTable').classList.toggle('hidden', !me);
+      $('btnToggleReady').disabled = !me;
+      $('btnToggleReady').textContent = me?.ready ? '取消準備' : '準備就緒';
+      $('btnStartMatch').disabled = !canStart;
+
+      if (currentMatch && currentMatch.status === 'playing') {
+        $('lobbyStatusPill').textContent = '牌局進行中';
+        $('lobbyStatusPill').className = 'px-2.5 py-1 text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200';
+      } else {
+        $('lobbyStatusPill').textContent = '等待玩家加入';
+        $('lobbyStatusPill').className = 'px-2.5 py-1 text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
+      }
+    }
+
+    $('btnJoinTable').addEventListener('click', async () => {
+      if (!currentUser) return;
+      if (lobbyPlayers.length >= 4) {
+        showToast('目前牌桌已滿 (4/4)', 'warn');
+        return;
+      }
+      try {
+        await setDoc(lobbyDocRef(currentUser.uid), {
+          displayName: userProfile.displayName || '玩家',
+          ready: false,
+          joinedAt: Date.now()
+        });
+        showToast('已加入全球牌桌', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('加入失敗', 'error');
+      }
+    });
+
+    $('btnLeaveTable').addEventListener('click', async () => {
+      if (!currentUser) return;
+      try {
+        await deleteDoc(lobbyDocRef(currentUser.uid));
+      } catch (err) {
+        showToast('離開失敗', 'error');
+      }
+    });
+
+    $('btnToggleReady').addEventListener('click', async () => {
+      if (!currentUser) return;
+      const me = lobbyPlayers.find(p => p.uid === currentUser.uid);
+      if (!me) return;
+      try {
+        await updateDoc(lobbyDocRef(currentUser.uid), { ready: !me.ready });
+      } catch (err) {
+        showToast('更新狀態失敗', 'error');
+      }
+    });
+
+    $('btnStartMatch').addEventListener('click', async () => {
+      if (!currentUser) return;
+      if (lobbyPlayers.length < 2) return;
+      try {
+        const seed = generateHexSeed(32);
+        const commitmentHash = await sha256Hex(seed);
+        const fullDeck = buildFullDeck();
+        const shuffled = fairShuffleDeck(fullDeck);
+
+        const players = lobbyPlayers.slice(0, 4).map(p => ({
+          uid: p.uid,
+          displayName: p.displayName || '玩家'
+        }));
+
+        const hands = {};
+        for (const p of players) {
+          hands[p.uid] = shuffled.splice(0, 14);
+        }
+
+        const matchData = {
+          status: 'playing',
+          players,
+          turnIndex: 0,
+          turnStartedAt: Date.now(),
+          boardRows: [], // array of { tiles: [...] } stored as flat objects
+          deck: shuffled,
+          hands,
+          fairness: {
+            algorithm: 'CSPRNG Fisher-Yates (SHA-256 Commit-Reveal)',
+            commitmentHash,
+            revealedSeed: null,
+            _sealedSeed: seed // Revealed on match end
+          },
+          log: [{ text: '牌局開始！已提交 SHA-256 公平洗牌雜湊。', ts: Date.now() }],
+          winnerUid: null,
+          winnerName: null,
+          scores: null
+        };
+
+        await setDoc(matchDocRef(), matchData);
+        showToast('牌局已開始！', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('啟動牌局失敗', 'error');
+      }
+    });
+
+    // =========================================================================
+    // 9. Active Match Sync & Draft Logic
+    // =========================================================================
+    function handleMatchUpdate() {
+      if (!currentMatch || !currentUser) return;
+
+      const isParticipant = currentMatch.players.some(p => p.uid === currentUser.uid);
+
+      // Update fairness modal info
+      $('proofAlgo').textContent = currentMatch.fairness?.algorithm || 'CSPRNG Fisher-Yates';
+      $('proofHash').textContent = currentMatch.fairness?.commitmentHash || '—';
+      $('proofSeed').textContent = currentMatch.fairness?.revealedSeed || '對局結束後自動公開…';
+
+      if (currentMatch.status === 'playing' && isParticipant) {
+        switchView('viewGame');
+        syncLocalDraftFromMatch();
+        renderGame();
+        startTurnTimer();
+      } else if (currentMatch.status === 'finished' && isParticipant) {
+        switchView('viewGame');
+        syncLocalDraftFromMatch();
+        renderGame();
+        if (lastMatchStatus !== 'finished') {
+          showGameOverModal();
+        }
+      } else {
+        switchView('viewLobby');
+      }
+
+      lastMatchStatus = currentMatch.status;
+    }
+
+    function syncLocalDraftFromMatch() {
+      selectedSource = null;
+      const serverBoard = Array.isArray(currentMatch.boardRows) ? currentMatch.boardRows : [];
+      draftBoard = serverBoard.map(row => (row.tiles || []).map(t => ({ ...t })));
+      const myHand = (currentMatch.hands && currentMatch.hands[currentUser.uid]) || [];
+      draftRack = myHand.map(t => ({ ...t }));
+    }
+
+    function isMyTurn() {
+      if (!currentMatch || currentMatch.status !== 'playing') return false;
+      const activePlayer = currentMatch.players[currentMatch.turnIndex];
+      return activePlayer && activePlayer.uid === currentUser.uid;
+    }
+
+    function startTurnTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      const update = () => {
+        if (!currentMatch || currentMatch.status !== 'playing') {
+          $('turnTimer').textContent = '—';
+          return;
+        }
+        const elapsed = Math.floor((Date.now() - (currentMatch.turnStartedAt || Date.now())) / 1000);
+        const left = Math.max(0, 90 - elapsed);
+        $('turnTimer').textContent = `${left}s`;
+        $('turnTimer').classList.toggle('text-rose-700', left <= 15);
+      };
+      update();
+      timerInterval = setInterval(update, 1000);
+    }
+
+    // =========================================================================
+    // 10. Game Rendering
+    // =========================================================================
+    function renderGame() {
+      if (!currentMatch) return;
+      const myTurn = isMyTurn();
+
+      // Players bar
+      const bar = $('gamePlayersBar');
+      bar.innerHTML = '';
+      currentMatch.players.forEach((p, idx) => {
+        const active = idx === currentMatch.turnIndex && currentMatch.status === 'playing';
+        const count = (currentMatch.hands && currentMatch.hands[p.uid]) ? currentMatch.hands[p.uid].length : 0;
+        const badge = document.createElement('div');
+        badge.className = `px-3 py-1.5 border text-xs flex items-center gap-2 ${
+          active ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white/60 text-slate-800 border-slate-200'
+        }`;
+        badge.innerHTML = `
+          <span class="font-bold">${escapeHtml(p.displayName)}</span>
+          <span class="text-[10px] ${active ? 'text-slate-300' : 'text-slate-500'}">${count} 張</span>
+        `;
+        bar.appendChild(badge);
+      });
+
+      $('deckCount').textContent = (currentMatch.deck || []).length;
+
+      const indicator = $('turnIndicator');
+      if (currentMatch.status === 'finished') {
+        indicator.textContent = '已結束';
+        indicator.className = 'px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800';
+      } else if (myTurn) {
+        indicator.textContent = '輪到你出牌';
+        indicator.className = 'px-2 py-0.5 text-[10px] font-bold bg-slate-900 text-white';
+      } else {
+        const curName = currentMatch.players[currentMatch.turnIndex]?.displayName || '對手';
+        indicator.textContent = `等待 ${curName}`;
+        indicator.className = 'px-2 py-0.5 text-[10px] font-bold bg-slate-200 text-slate-700';
+      }
+
+      // Buttons enabled state
+      $('btnAddRow').disabled = !myTurn;
+      $('btnResetTurn').disabled = !myTurn;
+      $('btnDrawTile').disabled = !myTurn;
+      $('btnSubmitTurn').disabled = !myTurn;
+
+      // Board rows
+      const boardEl = $('boardRows');
+      boardEl.innerHTML = '';
+      if (draftBoard.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'word-row drop-ready p-5 flex items-center justify-center text-xs text-slate-500 cursor-pointer';
+        empty.textContent = myTurn ? '點擊此處或「+ 新增單字列」開始排列你的第一個英文單字' : '牌桌目前尚無單字';
+        empty.addEventListener('click', () => {
+          if (!myTurn) return;
+          if (selectedSource) {
+            placeSelectedTileIntoRow(0, true);
+          } else {
+            draftBoard.push([]);
+            renderGame();
+          }
+        });
+        boardEl.appendChild(empty);
+      } else {
+        draftBoard.forEach((rowTiles, rIdx) => {
+          const rowEl = document.createElement('div');
+          rowEl.className = 'word-row drop-ready p-2 bg-white/40 flex flex-wrap items-center gap-1.5 cursor-pointer';
+
+          if (rowTiles.length === 0) {
+            const hint = document.createElement('span');
+            hint.className = 'text-[11px] text-slate-400 px-2';
+            hint.textContent = '空單字列（點擊放入選取的字母）';
+            rowEl.appendChild(hint);
+          } else {
+            rowTiles.forEach((tile, tIdx) => {
+              const isSelected = selectedSource && selectedSource.from === 'board' && selectedSource.rowIndex === rIdx && selectedSource.tileIndex === tIdx;
+              const tEl = createTileElement(tile, {
+                isBoard: true,
+                isSelected,
+                onClick: (e) => {
+                  e.stopPropagation();
+                  if (!myTurn) return;
+                  if (selectedSource && !isSelected) {
+                    placeSelectedTileIntoRow(rIdx, false, tIdx);
+                  } else if (isSelected) {
+                    selectedSource = null;
+                    renderGame();
+                  } else {
+                    selectedSource = { from: 'board', rowIndex: rIdx, tileIndex: tIdx, tile };
+                    renderGame();
+                  }
+                }
+              });
+              rowEl.appendChild(tEl);
+            });
+          }
+
+          rowEl.addEventListener('click', () => {
+            if (!myTurn) return;
+            if (selectedSource) {
+              placeSelectedTileIntoRow(rIdx, false);
+            }
+          });
+
+          boardEl.appendChild(rowEl);
+        });
+      }
+
+      // Player Rack
+      $('rackCount').textContent = `${draftRack.length} 張`;
+      const rackEl = $('playerRack');
+      rackEl.innerHTML = '';
+      draftRack.forEach((tile, idx) => {
+        const isSelected = selectedSource && selectedSource.from === 'rack' && selectedSource.tileIndex === idx;
+        const tEl = createTileElement(tile, {
+          isBoard: false,
+          isSelected,
+          onClick: () => {
+            if (!myTurn) return;
+            if (isSelected) {
+              selectedSource = null;
+            } else {
+              selectedSource = { from: 'rack', tileIndex: idx, tile };
+            }
+            renderGame();
+          }
+        });
+        rackEl.appendChild(tEl);
+      });
+
+      // Allow returning a selected board tile back to rack by clicking empty rack area
+      rackEl.onclick = (e) => {
+        if (e.target !== rackEl) return;
+        if (myTurn && selectedSource && selectedSource.from === 'board') {
+          const [moved] = draftBoard[selectedSource.rowIndex].splice(selectedSource.tileIndex, 1);
+          if (moved.letter === '*') moved.assignedLetter = null;
+          draftRack.push(moved);
+          draftBoard = draftBoard.filter(r => r.length > 0);
+          selectedSource = null;
+          renderGame();
+        }
+      };
+
+      // Activity Log
+      const logEl = $('activityLog');
+      logEl.innerHTML = '';
+      const logs = Array.isArray(currentMatch.log) ? currentMatch.log.slice(-20).reverse() : [];
+      logs.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'p-1.5 bg-white/45 border border-slate-200/60';
+        div.textContent = item.text;
+        logEl.appendChild(div);
+      });
+    }
+
+    function createTileElement(tile, { isBoard, isSelected, onClick }) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isJoker = tile.letter === '*';
+      const displayChar = isJoker ? (tile.assignedLetter || '★') : tile.letter;
+      btn.className = `tile ${isBoard ? 'board-tile' : ''} ${isJoker ? 'joker' : ''} ${isSelected ? 'selected' : ''}`;
+      btn.innerHTML = `
+        <span>${displayChar}</span>
+        <span class="tile-pts">${isJoker ? 'JK' : tile.pts}</span>
+      `;
+      btn.addEventListener('click', onClick);
+      return btn;
+    }
+
+    function placeSelectedTileIntoRow(rowIndex, isNewRow, insertAtIndex = null) {
+      if (!selectedSource) return;
+      const tile = selectedSource.tile;
+      if (tile.letter === '*' && !tile.assignedLetter) {
+        pendingJokerPlacement = { rowIndex, isNewRow, insertAtIndex };
+        $('modalJoker').classList.remove('hidden');
+        return;
+      }
+      commitMoveTileToRow(rowIndex, isNewRow, insertAtIndex);
+    }
+
+    function commitMoveTileToRow(rowIndex, isNewRow, insertAtIndex = null, jokerLetter = null) {
+      if (!selectedSource) return;
+      let moved;
+      if (selectedSource.from === 'rack') {
+        [moved] = draftRack.splice(selectedSource.tileIndex, 1);
+      } else {
+        [moved] = draftBoard[selectedSource.rowIndex].splice(selectedSource.tileIndex, 1);
+      }
+      if (jokerLetter) {
+        moved.assignedLetter = jokerLetter;
+      }
+      if (isNewRow) {
+        draftBoard.push([moved]);
+      } else {
+        if (!draftBoard[rowIndex]) draftBoard[rowIndex] = [];
+        if (insertAtIndex !== null) {
+          draftBoard[rowIndex].splice(insertAtIndex, 0, moved);
+        } else {
+          draftBoard[rowIndex].push(moved);
+        }
+      }
+      selectedSource = null;
+      renderGame();
+    }
+
+    // Build Joker A-Z picker
+    const jokerGrid = $('jokerGrid');
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(ch => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'py-2 text-xs font-extrabold bg-white hover:bg-slate-900 hover:text-white border border-slate-300 transition';
+      b.textContent = ch;
+      b.addEventListener('click', () => {
+        $('modalJoker').classList.add('hidden');
+        if (pendingJokerPlacement) {
+          const { rowIndex, isNewRow, insertAtIndex } = pendingJokerPlacement;
+          pendingJokerPlacement = null;
+          commitMoveTileToRow(rowIndex, isNewRow, insertAtIndex, ch);
+        }
+      });
+      jokerGrid.appendChild(b);
+    });
+    $('btnCloseJoker').addEventListener('click', () => {
+      pendingJokerPlacement = null;
+      $('modalJoker').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // 11. Turn Controls & Dictionary Validation
+    // =========================================================================
+    $('btnAddRow').addEventListener('click', () => {
+      if (!isMyTurn()) return;
+      if (selectedSource) {
+        placeSelectedTileIntoRow(draftBoard.length, true);
+      } else {
+        draftBoard.push([]);
+        renderGame();
+      }
+    });
+
+    $('btnResetTurn').addEventListener('click', () => {
+      if (!isMyTurn()) return;
+      syncLocalDraftFromMatch();
+      renderGame();
+      showToast('已重設本回合擺放', 'info');
+    });
+
+    async function isValidEnglishWord(word) {
+      const upper = word.toUpperCase();
+      if (upper.length < 3) return false;
+      if (wordCache.has(upper)) return wordCache.get(upper);
+      if (FALLBACK_WORDS.has(upper)) {
+        wordCache.set(upper, true);
+        return true;
+      }
+      try {
+        const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${upper.toLowerCase()}`);
+        const valid = res.ok;
+        wordCache.set(upper, valid);
+        return valid;
+      } catch (err) {
+        // Offline / rate-limit fallback
+        return FALLBACK_WORDS.has(upper);
+      }
+    }
+
+    $('btnSubmitTurn').addEventListener('click', async () => {
+      if (!isMyTurn() || !currentMatch) return;
+
+      const serverHandCount = (currentMatch.hands[currentUser.uid] || []).length;
+      if (draftRack.length >= serverHandCount) {
+        showToast('本回合至少需要打出 1 張手牌', 'warn');
+        return;
+      }
+
+      const activeRows = draftBoard.filter(r => r.length > 0);
+      if (activeRows.length === 0) {
+        showToast('請至少排列一個單字', 'warn');
+        return;
+      }
+
+      for (const r of activeRows) {
+        if (r.length < 3) {
+          showToast('每個單字至少需要 3 個字母', 'warn');
+          return;
+        }
+      }
+
+      $('btnSubmitTurn').disabled = true;
+      $('btnSubmitTurn').textContent = '驗證單字中…';
+
+      try {
+        const words = activeRows.map(r => r.map(t => t.letter === '*' ? (t.assignedLetter || '') : t.letter).join(''));
+        for (const w of words) {
+          const ok = await isValidEnglishWord(w);
+          if (!ok) {
+            showToast(`「${w}」不是有效的英文單字`, 'error');
+            return;
+          }
+        }
+
+        const newHands = { ...currentMatch.hands };
+        newHands[currentUser.uid] = draftRack;
+        const newLog = [...(currentMatch.log || []), {
+          text: `${userProfile.displayName} 出牌：${words.join(', ')}`,
+          ts: Date.now()
+        }];
+
+        // Check win condition
+        if (draftRack.length === 0) {
+          const scores = {};
+          let totalPenalty = 0;
+          currentMatch.players.forEach(p => {
+            const h = newHands[p.uid] || [];
+            const pen = h.reduce((acc, t) => acc + (t.pts || 0), 0);
+            scores[p.uid] = pen;
+            totalPenalty += pen;
+          });
+
+          await updateDoc(matchDocRef(), {
+            boardRows: activeRows.map(tiles => ({ tiles })),
+            hands: newHands,
+            status: 'finished',
+            winnerUid: currentUser.uid,
+            winnerName: userProfile.displayName,
+            scores,
+            'fairness.revealedSeed': currentMatch.fairness._sealedSeed || 'N/A',
+            log: [...newLog, { text: `🎉 ${userProfile.displayName} 出完所有手牌獲得勝利！`, ts: Date.now() }]
+          });
+
+          // Update profile stats
+          try {
+            await setDoc(userProfileRef(currentUser.uid), {
+              ...userProfile,
+              gamesPlayed: (userProfile.gamesPlayed || 0) + 1,
+              wins: (userProfile.wins || 0) + 1,
+              totalScore: (userProfile.totalScore || 0) + totalPenalty
+            });
+          } catch (_) {}
+        } else {
+          const nextTurn = (currentMatch.turnIndex + 1) % currentMatch.players.length;
+          await updateDoc(matchDocRef(), {
+            boardRows: activeRows.map(tiles => ({ tiles })),
+            hands: newHands,
+            turnIndex: nextTurn,
+            turnStartedAt: Date.now(),
+            log: newLog
+          });
+          showToast('出牌成功！', 'success');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('出牌同步失敗', 'error');
+      } finally {
+        $('btnSubmitTurn').disabled = false;
+        $('btnSubmitTurn').textContent = '出牌驗證';
+      }
+    });
+
+    $('btnDrawTile').addEventListener('click', async () => {
+      if (!isMyTurn() || !currentMatch) return;
+      try {
+        const deck = [...(currentMatch.deck || [])];
+        const newHands = { ...currentMatch.hands };
+        let msg = `${userProfile.displayName} 跳過回合（牌堆已空）`;
+        if (deck.length > 0) {
+          const drawn = deck.shift();
+          newHands[currentUser.uid] = [...(newHands[currentUser.uid] || []), drawn];
+          msg = `${userProfile.displayName} 抽了 1 張牌並換人`;
+        }
+        const nextTurn = (currentMatch.turnIndex + 1) % currentMatch.players.length;
+        await updateDoc(matchDocRef(), {
+          deck,
+          hands: newHands,
+          turnIndex: nextTurn,
+          turnStartedAt: Date.now(),
+          log: [...(currentMatch.log || []), { text: msg, ts: Date.now() }]
+        });
+        showToast('已抽牌並輪到下一位玩家', 'info');
+      } catch (err) {
+        console.error(err);
+        showToast('抽牌失敗', 'error');
+      }
+    });
+
+    // =========================================================================
+    // 12. Modals (Rules, Fairness, Game Over)
+    // =========================================================================
+    $('btnRules').addEventListener('click', () => $('modalRules').classList.remove('hidden'));
+    $('btnCloseRules').addEventListener('click', () => $('modalRules').classList.add('hidden'));
+
+    $('btnFairness').addEventListener('click', () => $('modalFairness').classList.remove('hidden'));
+    $('btnCloseFairness').addEventListener('click', () => $('modalFairness').classList.add('hidden'));
+
+    function showGameOverModal() {
+      if (!currentMatch) return;
+      $('winnerTitle').textContent = `${currentMatch.winnerName || '玩家'} 獲勝！`;
+      const container = $('gameOverScores');
+      container.innerHTML = '';
+      currentMatch.players.forEach(p => {
+        const pen = currentMatch.scores ? (currentMatch.scores[p.uid] || 0) : 0;
+        const isWinner = p.uid === currentMatch.winnerUid;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between px-3 py-2 text-xs border ${
+          isWinner ? 'bg-emerald-50 border-emerald-200 font-bold text-emerald-900' : 'bg-white/60 border-slate-200 text-slate-700'
+        }`;
+        row.innerHTML = `
+          <span>${escapeHtml(p.displayName)} ${isWinner ? '👑' : ''}</span>
+          <span>${isWinner ? '0 點剩餘' : `-${pen} 點`}</span>
+        `;
+        container.appendChild(row);
+      });
+      $('gameOverSeed').textContent = currentMatch.fairness?.revealedSeed || '—';
+      $('modalGameOver').classList.remove('hidden');
+    }
+
+    $('btnReturnLobby').addEventListener('click', () => {
+      $('modalGameOver').classList.add('hidden');
+      switchView('viewLobby');
+    });
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // =========================================================================
+    // 13. Boot
+    // =========================================================================
+    if (auth) {
+      onAuthStateChanged(auth, async (user) => {
+        currentUser = user;
+        if (user) {
+          await loadOrCreateProfile(user);
+          attachListeners();
+          switchView('viewLobby');
+        } else {
+          if (unsubLobby) unsubLobby();
+          if (unsubMatch) unsubMatch();
+          switchView('viewAuth');
+        }
+      });
+    }
+  </script>
+</body>
+</html>
