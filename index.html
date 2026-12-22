@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>英文字母拉密 · Word Rummikub Online</title>
+  <!-- Preconnect for Faster Firebase & CDN Handshake -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter -->
@@ -17,6 +21,12 @@
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:active:not(:disabled) {
+      transform: scale(0.97);
     }
     body {
       font-family: var(--font-sans);
@@ -219,7 +229,7 @@
               <div id="headerName" class="text-xs font-bold text-slate-900 leading-tight">—</div>
               <div id="headerStats" class="text-[10px] text-slate-500 leading-tight">0 場 · 0 勝</div>
             </div>
-            <button id="btnSignOut" type="button" class="px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-rose-700 glass-subtle hover:bg-rose-50/70 transition rounded-sm">
+            <button id="btnSignOut" type="button" class="px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-rose-700 glass-subtle hover:bg-rose-50/70 transition rounded-sm disabled:opacity-50">
               登出
             </button>
           </div>
@@ -283,7 +293,7 @@
                 class="w-full px-3.5 py-2.5 text-sm bg-white/80 border border-slate-300 focus:border-slate-900 focus:outline-none transition" />
             </div>
             <button id="btnAuthSubmit" type="submit"
-              class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold tracking-wide transition shadow-sm mt-2">
+              class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold tracking-wide transition shadow-sm mt-2 disabled:opacity-60 disabled:cursor-wait">
               登入並進入大廳
             </button>
           </form>
@@ -294,7 +304,7 @@
 
           <div class="mt-4 pt-4 border-t border-slate-200/80 flex items-center justify-between gap-2 text-[11px] text-slate-500">
             <span>想先快速體驗？</span>
-            <button id="btnGuestLogin" type="button" class="font-bold text-slate-800 hover:underline">
+            <button id="btnGuestLogin" type="button" class="font-bold text-slate-800 hover:underline disabled:opacity-50">
               以訪客身分進入 →
             </button>
           </div>
@@ -596,8 +606,7 @@
       updateDoc,
       deleteDoc,
       onSnapshot,
-      collection,
-      getDocs
+      collection
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const $ = (id) => document.getElementById(id);
@@ -644,10 +653,10 @@
       auth = getAuth(app);
       db = getFirestore(app);
     } else {
-      const noticeEl = document.getElementById('configNotice');
+      const noticeEl = $('configNotice');
       if (noticeEl) noticeEl.classList.remove('hidden');
-      const authView = document.getElementById('viewAuth');
-      const loadingView = document.getElementById('viewLoading');
+      const authView = $('viewAuth');
+      const loadingView = $('viewLoading');
       if (loadingView) loadingView.classList.add('hidden');
       if (authView) authView.classList.remove('hidden');
     }
@@ -657,6 +666,7 @@
     // =========================================================================
     let currentUser = null;
     let authMode = 'signin';
+    let isAuthBusy = false;
     let userProfile = {};
     let lobbyPlayers = [];
     let currentMatch = null;
@@ -763,7 +773,7 @@
     ]);
 
     // =========================================================================
-    // 6. Auth & Profile Management (Username + Password via Virtual Email)
+    // 6. Auth & Profile Management (Fast Cache + Responsive Buttons)
     // =========================================================================
     const VIRTUAL_EMAIL_DOMAIN = 'rummi.local';
     const USERNAME_REGEX = /^[a-z0-9_]{3,20}$/;
@@ -793,6 +803,40 @@
       }
     }
 
+    function profileCacheKey(uid) {
+      return `wrum_profile_${uid}`;
+    }
+
+    function getCachedProfile(uid) {
+      try {
+        const raw = localStorage.getItem(profileCacheKey(uid));
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function setCachedProfile(uid, profile) {
+      try {
+        localStorage.setItem(profileCacheKey(uid), JSON.stringify(profile));
+      } catch {}
+    }
+
+    function buildOptimisticProfile(user, preferredName, preferredUsername) {
+      const cached = getCachedProfile(user.uid);
+      if (cached) return cached;
+      const emailPrefix = user.email ? user.email.split('@')[0] : '';
+      const username = preferredUsername || (emailPrefix && !user.isAnonymous ? emailPrefix : 'guest');
+      const displayName = preferredName || user.displayName || (user.isAnonymous ? '訪客' : username);
+      return {
+        username,
+        displayName,
+        gamesPlayed: 0,
+        wins: 0,
+        totalScore: 0
+      };
+    }
+
     async function loadOrCreateProfile(user, preferredName, preferredUsername) {
       try {
         const ref = userProfileRef(user.uid);
@@ -800,30 +844,17 @@
         if (snap.exists()) {
           userProfile = snap.data();
         } else {
-          const emailPrefix = user.email ? user.email.split('@')[0] : '';
-          const username = preferredUsername || (emailPrefix && !user.isAnonymous ? emailPrefix : 'guest');
-          const displayName = preferredName || user.displayName || (user.isAnonymous ? '訪客' : username);
-          userProfile = {
-            username,
-            displayName,
-            gamesPlayed: 0,
-            wins: 0,
-            totalScore: 0
-          };
+          userProfile = buildOptimisticProfile(user, preferredName, preferredUsername);
           await setDoc(ref, userProfile);
         }
+        setCachedProfile(user.uid, userProfile);
       } catch (err) {
         console.warn('Profile load fallback:', err);
-        const fallbackUsername = preferredUsername || (user.email ? user.email.split('@')[0] : 'guest');
-        userProfile = {
-          username: fallbackUsername,
-          displayName: preferredName || user.displayName || fallbackUsername,
-          gamesPlayed: 0,
-          wins: 0,
-          totalScore: 0
-        };
+        userProfile = buildOptimisticProfile(user, preferredName, preferredUsername);
       }
-      renderProfileUI();
+      if (currentUser && currentUser.uid === user.uid) {
+        renderProfileUI();
+      }
     }
 
     function renderProfileUI() {
@@ -861,6 +892,8 @@
 
     $('authForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (isAuthBusy) return;
+
       const rawUsername = $('inputUsername').value;
       const username = normalizeUsername(rawUsername);
       const password = $('inputPassword').value;
@@ -872,30 +905,47 @@
       }
 
       const virtualEmail = usernameToVirtualEmail(username);
+      const btn = $('btnAuthSubmit');
+      const originalText = btn.textContent;
 
       try {
-        $('btnAuthSubmit').disabled = true;
+        isAuthBusy = true;
+        btn.disabled = true;
+        btn.textContent = authMode === 'signup' ? '註冊中…' : '登入中…';
+
         if (authMode === 'signup') {
           const cred = await createUserWithEmailAndPassword(auth, virtualEmail, password);
           const finalName = displayName || username;
-          await updateProfile(cred.user, { displayName: finalName });
-          await loadOrCreateProfile(cred.user, finalName, username);
+          updateProfile(cred.user, { displayName: finalName }).catch(() => {});
+          // 背景同步建立個人資料，不阻塞進入大廳
+          const newProfile = { username, displayName: finalName, gamesPlayed: 0, wins: 0, totalScore: 0 };
+          userProfile = newProfile;
+          setCachedProfile(cred.user.uid, newProfile);
+          renderProfileUI();
+          setDoc(userProfileRef(cred.user.uid), newProfile).catch(() => {});
           showToast('註冊成功，歡迎加入！', 'success');
         } else {
-          const cred = await signInWithEmailAndPassword(auth, virtualEmail, password);
-          await loadOrCreateProfile(cred.user, null, username);
+          await signInWithEmailAndPassword(auth, virtualEmail, password);
           showToast('登入成功', 'success');
         }
       } catch (err) {
         console.error(err);
         showToast(mapAuthError(err), 'error');
       } finally {
-        $('btnAuthSubmit').disabled = false;
+        isAuthBusy = false;
+        btn.disabled = false;
+        btn.textContent = originalText;
       }
     });
 
     $('btnGuestLogin').addEventListener('click', async () => {
+      if (isAuthBusy) return;
+      const btn = $('btnGuestLogin');
+      const originalText = btn.textContent;
       try {
+        isAuthBusy = true;
+        btn.disabled = true;
+        btn.textContent = '進入中…';
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           await signInWithCustomToken(auth, __initial_auth_token);
         } else {
@@ -905,19 +955,42 @@
       } catch (err) {
         console.error(err);
         showToast('訪客登入失敗', 'error');
+      } finally {
+        isAuthBusy = false;
+        btn.disabled = false;
+        btn.textContent = originalText;
       }
     });
 
     $('btnSignOut').addEventListener('click', async () => {
+      if (isAuthBusy) return;
+      const btn = $('btnSignOut');
+      const uid = currentUser?.uid;
       try {
-        if (currentUser) {
-          try { await deleteDoc(lobbyDocRef(currentUser.uid)); } catch (_) {}
+        isAuthBusy = true;
+        btn.disabled = true;
+        btn.textContent = '登出中…';
+
+        // 先立即取消監聽與切換畫面，不讓使用者等待網路
+        if (unsubLobby) { unsubLobby(); unsubLobby = null; }
+        if (unsubMatch) { unsubMatch(); unsubMatch = null; }
+        if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+
+        $('userBadge').classList.add('hidden');
+        $('userBadge').classList.remove('flex');
+        switchView('viewAuth');
+
+        // 離座清理改在背景執行，不阻塞登出
+        if (uid) {
+          deleteDoc(lobbyDocRef(uid)).catch(() => {});
         }
         await signOut(auth);
-        $('userBadge').classList.add('hidden');
-        switchView('viewAuth');
       } catch (err) {
         showToast('登出失敗', 'error');
+      } finally {
+        isAuthBusy = false;
+        btn.disabled = false;
+        btn.textContent = '登出';
       }
     });
 
@@ -1475,14 +1548,16 @@
             log: [...newLog, { text: `🎉 ${userProfile.displayName} 出完所有手牌獲得勝利！`, ts: Date.now() }]
           });
 
-          try {
-            await setDoc(userProfileRef(currentUser.uid), {
-              ...userProfile,
-              gamesPlayed: (userProfile.gamesPlayed || 0) + 1,
-              wins: (userProfile.wins || 0) + 1,
-              totalScore: (userProfile.totalScore || 0) + totalPenalty
-            });
-          } catch (_) {}
+          const updatedProfile = {
+            ...userProfile,
+            gamesPlayed: (userProfile.gamesPlayed || 0) + 1,
+            wins: (userProfile.wins || 0) + 1,
+            totalScore: (userProfile.totalScore || 0) + totalPenalty
+          };
+          userProfile = updatedProfile;
+          setCachedProfile(currentUser.uid, updatedProfile);
+          renderProfileUI();
+          setDoc(userProfileRef(currentUser.uid), updatedProfile).catch(() => {});
         } else {
           const nextTurn = (currentMatch.turnIndex + 1) % currentMatch.players.length;
           await updateDoc(matchDocRef(), {
@@ -1572,18 +1647,25 @@
     }
 
     // =========================================================================
-    // 13. Boot
+    // 13. Boot (Instant Optimistic Transition + Background Profile Sync)
     // =========================================================================
     if (auth) {
-      onAuthStateChanged(auth, async (user) => {
+      onAuthStateChanged(auth, (user) => {
         currentUser = user;
         if (user) {
-          await loadOrCreateProfile(user);
+          // 1. 先用快取或 Auth 資料立即顯示介面，零等待進入大廳
+          userProfile = buildOptimisticProfile(user);
+          renderProfileUI();
           attachListeners();
           switchView('viewLobby');
+          // 2. 再於背景非同步向 Firestore 更新最新戰績
+          loadOrCreateProfile(user);
         } else {
-          if (unsubLobby) unsubLobby();
-          if (unsubMatch) unsubMatch();
+          if (unsubLobby) { unsubLobby(); unsubLobby = null; }
+          if (unsubMatch) { unsubMatch(); unsubMatch = null; }
+          if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+          $('userBadge').classList.add('hidden');
+          $('userBadge').classList.remove('flex');
           switchView('viewAuth');
         }
       });
