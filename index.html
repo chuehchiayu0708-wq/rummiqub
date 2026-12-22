@@ -578,8 +578,6 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    let currentUser = null;
-    const $ = (id) => document.getElementById(id);
     import {
       getAuth,
       onAuthStateChanged,
@@ -602,12 +600,11 @@
       getDocs
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+    const $ = (id) => document.getElementById(id);
+
     // =========================================================================
     // 0. Firebase Configuration (Preview Auto-Inject / Standalone Manual)
     // =========================================================================
-    // 【自行部署指南】
-    // 若您將此檔案下載並部署至 GitHub Pages 或 Vercel，請將以下欄位替換為
-    // 您在 Firebase Console 專案設定中取得的實際值：
     const MANUAL_FIREBASE_CONFIG = {
       apiKey: "AIzaSyCKtT7A-QKgz3PSGlULxV3JlIDvyyDUEpU",
       authDomain: "rummikub-89316.firebaseapp.com",
@@ -654,6 +651,116 @@
       if (loadingView) loadingView.classList.add('hidden');
       if (authView) authView.classList.remove('hidden');
     }
+
+    // =========================================================================
+    // 1. Global State
+    // =========================================================================
+    let currentUser = null;
+    let authMode = 'signin';
+    let userProfile = {};
+    let lobbyPlayers = [];
+    let currentMatch = null;
+    let lastMatchStatus = null;
+    let unsubLobby = null;
+    let unsubMatch = null;
+    let timerInterval = null;
+    let draftBoard = [];
+    let draftRack = [];
+    let selectedSource = null;
+    let pendingJokerPlacement = null;
+    const wordCache = new Map();
+
+    // =========================================================================
+    // 2. Firestore References
+    // =========================================================================
+    const APP_ID = 'word-rummikub-global';
+    const userProfileRef = (uid) => doc(db, 'artifacts', APP_ID, 'public', 'data', 'profiles', uid);
+    const lobbyColRef = () => collection(db, 'artifacts', APP_ID, 'public', 'data', 'lobby');
+    const lobbyDocRef = (uid) => doc(db, 'artifacts', APP_ID, 'public', 'data', 'lobby', uid);
+    const matchDocRef = () => doc(db, 'artifacts', APP_ID, 'public', 'data', 'matches', 'global_table');
+
+    // =========================================================================
+    // 3. UI Helpers (View Switch & Toast)
+    // =========================================================================
+    function switchView(viewId) {
+      ['viewLoading', 'viewAuth', 'viewLobby', 'viewGame'].forEach(id => {
+        const el = $(id);
+        if (el) el.classList.toggle('hidden', id !== viewId);
+      });
+      const btnFairness = $('btnFairness');
+      if (btnFairness) btnFairness.classList.toggle('hidden', viewId !== 'viewGame');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = $('toastContainer');
+      if (!container) return;
+      const styles = {
+        info: 'bg-slate-900/90 text-white border-slate-700',
+        success: 'bg-emerald-800/95 text-white border-emerald-600',
+        warn: 'bg-amber-700/95 text-white border-amber-500',
+        error: 'bg-rose-800/95 text-white border-rose-600'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2 text-xs font-semibold border shadow-lg backdrop-blur-md transition ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    // =========================================================================
+    // 4. CSPRNG Fair Shuffle & SHA-256 Commit-Reveal
+    // =========================================================================
+    function generateHexSeed(byteLength = 32) {
+      const bytes = new Uint8Array(byteLength);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function sha256Hex(str) {
+      const buf = new TextEncoder().encode(str);
+      const hash = await crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function buildFullDeck() {
+      const distribution = [
+        ['A', 9, 1], ['B', 2, 3], ['C', 2, 3], ['D', 4, 2], ['E', 12, 1],
+        ['F', 2, 4], ['G', 3, 2], ['H', 2, 4], ['I', 9, 1], ['J', 1, 8],
+        ['K', 1, 5], ['L', 4, 1], ['M', 2, 3], ['N', 6, 1], ['O', 8, 1],
+        ['P', 2, 3], ['Q', 1, 10], ['R', 6, 1], ['S', 4, 1], ['T', 6, 1],
+        ['U', 4, 1], ['V', 2, 4], ['W', 2, 4], ['X', 1, 8], ['Y', 2, 4],
+        ['Z', 1, 10], ['*', 2, 0]
+      ];
+      const deck = [];
+      let id = 0;
+      for (const [letter, count, pts] of distribution) {
+        for (let i = 0; i < count; i++) {
+          deck.push({ id: `t_${id++}`, letter, pts, assignedLetter: null });
+        }
+      }
+      return deck;
+    }
+
+    function fairShuffleDeck(deck) {
+      const arr = deck.map(t => ({ ...t }));
+      const rand = new Uint32Array(arr.length);
+      crypto.getRandomValues(rand);
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = rand[i] % (i + 1);
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // =========================================================================
+    // 5. Fallback Dictionary (Offline / Rate-Limit Safety)
+    // =========================================================================
+    const FALLBACK_WORDS = new Set([
+      'CAT', 'DOG', 'SUN', 'RUN', 'FUN', 'MAN', 'ONE', 'TWO', 'RED', 'DAY',
+      'CAR', 'BAR', 'BAT', 'HAT', 'MAP', 'TOP', 'CUP', 'PEN', 'KEY', 'BOX',
+      'WORD', 'GAME', 'PLAY', 'TIME', 'HOME', 'LOVE', 'LIFE', 'HAND', 'BOOK', 'STAR',
+      'TABLE', 'CHAIR', 'WATER', 'LIGHT', 'WORLD', 'APPLE', 'SMILE', 'HAPPY', 'HELLO', 'HOUSE'
+    ]);
 
     // =========================================================================
     // 6. Auth & Profile Management (Username + Password via Virtual Email)
@@ -964,14 +1071,14 @@
           players,
           turnIndex: 0,
           turnStartedAt: Date.now(),
-          boardRows: [], // array of { tiles: [...] } stored as flat objects
+          boardRows: [],
           deck: shuffled,
           hands,
           fairness: {
             algorithm: 'CSPRNG Fisher-Yates (SHA-256 Commit-Reveal)',
             commitmentHash,
             revealedSeed: null,
-            _sealedSeed: seed // Revealed on match end
+            _sealedSeed: seed
           },
           log: [{ text: '牌局開始！已提交 SHA-256 公平洗牌雜湊。', ts: Date.now() }],
           winnerUid: null,
@@ -995,7 +1102,6 @@
 
       const isParticipant = currentMatch.players.some(p => p.uid === currentUser.uid);
 
-      // Update fairness modal info
       $('proofAlgo').textContent = currentMatch.fairness?.algorithm || 'CSPRNG Fisher-Yates';
       $('proofHash').textContent = currentMatch.fairness?.commitmentHash || '—';
       $('proofSeed').textContent = currentMatch.fairness?.revealedSeed || '對局結束後自動公開…';
@@ -1056,7 +1162,6 @@
       if (!currentMatch) return;
       const myTurn = isMyTurn();
 
-      // Players bar
       const bar = $('gamePlayersBar');
       bar.innerHTML = '';
       currentMatch.players.forEach((p, idx) => {
@@ -1088,13 +1193,11 @@
         indicator.className = 'px-2 py-0.5 text-[10px] font-bold bg-slate-200 text-slate-700';
       }
 
-      // Buttons enabled state
       $('btnAddRow').disabled = !myTurn;
       $('btnResetTurn').disabled = !myTurn;
       $('btnDrawTile').disabled = !myTurn;
       $('btnSubmitTurn').disabled = !myTurn;
 
-      // Board rows
       const boardEl = $('boardRows');
       boardEl.innerHTML = '';
       if (draftBoard.length === 0) {
@@ -1156,7 +1259,6 @@
         });
       }
 
-      // Player Rack
       $('rackCount').textContent = `${draftRack.length} 張`;
       const rackEl = $('playerRack');
       rackEl.innerHTML = '';
@@ -1178,7 +1280,6 @@
         rackEl.appendChild(tEl);
       });
 
-      // Allow returning a selected board tile back to rack by clicking empty rack area
       rackEl.onclick = (e) => {
         if (e.target !== rackEl) return;
         if (myTurn && selectedSource && selectedSource.from === 'board') {
@@ -1191,7 +1292,6 @@
         }
       };
 
-      // Activity Log
       const logEl = $('activityLog');
       logEl.innerHTML = '';
       const logs = Array.isArray(currentMatch.log) ? currentMatch.log.slice(-20).reverse() : [];
@@ -1253,7 +1353,6 @@
       renderGame();
     }
 
-    // Build Joker A-Z picker
     const jokerGrid = $('jokerGrid');
     'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(ch => {
       const b = document.createElement('button');
@@ -1309,7 +1408,6 @@
         wordCache.set(upper, valid);
         return valid;
       } catch (err) {
-        // Offline / rate-limit fallback
         return FALLBACK_WORDS.has(upper);
       }
     }
@@ -1356,7 +1454,6 @@
           ts: Date.now()
         }];
 
-        // Check win condition
         if (draftRack.length === 0) {
           const scores = {};
           let totalPenalty = 0;
@@ -1378,7 +1475,6 @@
             log: [...newLog, { text: `🎉 ${userProfile.displayName} 出完所有手牌獲得勝利！`, ts: Date.now() }]
           });
 
-          // Update profile stats
           try {
             await setDoc(userProfileRef(currentUser.uid), {
               ...userProfile,
